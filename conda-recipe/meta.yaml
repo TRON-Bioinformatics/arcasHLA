@@ -33,7 +33,7 @@ requirements:
 
 test:
   commands:
-    - arcasHLA --help
+    - pytest
 
 about:
   home: https://github.com/RabadanLab/arcasHLA
