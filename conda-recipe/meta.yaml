@@ -1,0 +1,49 @@
+{% set version = "0.6.0" %}
+
+package:
+  name: arcas-hla
+  version: {{ version }}
+
+source:
+  path: ../
+
+build:
+  number: 2
+  noarch: generic
+  run_exports:
+    - {{ pin_subpackage("arcas-hla", max_pin="x.x") }}
+
+requirements:
+  run:
+    - bedtools
+    - biopython
+    - coreutils
+    - git
+    - git-lfs
+    - kallisto ==0.44
+    - numpy
+    - pandas
+    - pigz
+    - pip
+    - pyarrow
+    - pytest
+    - python
+    - samtools
+    - scipy
+
+test:
+  commands:
+    - arcasHLA --help
+
+about:
+  home: https://github.com/RabadanLab/arcasHLA
+  license: GPL-3.0-only
+  license_file: LICENSE
+  summary: high-resolution HLA typing from RNA seq
+  description: |
+    arcasHLA performs high-resolution genotyping for HLA class I and class II
+    genes from RNA sequencing, supporting both paired and single-end samples.
+
+extra:
+  identifiers:
+    - doi:10.1093/bioinformatics/btz474
