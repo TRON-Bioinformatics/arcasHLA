@@ -1,0 +1,37 @@
+From 2cb94c62665685dd65972d2d645319623620dde2 Mon Sep 17 00:00:00 2001
+From: Jonas Freimuth <jonas.freimuth@tron-mainz.de>
+Date: Mon, 2 Jun 2025 13:16:54 +0200
+Subject: [PATCH 2/2] tests/test_arcas_hla: Add test for customize
+
+---
+ test/test_arcas_hla.py | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+
+diff --git a/test/test_arcas_hla.py b/test/test_arcas_hla.py
+index 9812cac..38df107 100644
+--- a/test/test_arcas_hla.py
++++ b/test/test_arcas_hla.py
+@@ -78,3 +78,20 @@ def test_partial_allele_typing():
+         output[key] = set(output[key])
+         expected_output[key] = set(expected_output[key])
+     assert(output == expected_output)
++
++def test_reference_customization():
++    genotype_result_path = f"{ROOT_DIR}/test/expected_output/test.genotype.json"
++    custom_ref_out_path = f"{ROOT_DIR}/test/output/custom_reference"
++
++    custom_ref_command = [
++        f"{ROOT_DIR}/arcasHLA",
++        "customize",
++        "--genotype",
++        genotype_result_path,
++        "-o",
++        custom_ref_out_path,
++    ]
++
++    customize_result = subprocess.run(custom_ref_command, capture_output=True)
++
++    assert customize_result.returncode == 0
+-- 
+2.49.0
+

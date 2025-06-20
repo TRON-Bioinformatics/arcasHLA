@@ -1,0 +1,50 @@
+From de459d001884d3aaa226cbd6e085db2bdf9b1cfc Mon Sep 17 00:00:00 2001
+From: Jonas Freimuth <jonas.freimuth@tron-mainz.de>
+Date: Mon, 2 Jun 2025 13:16:37 +0200
+Subject: [PATCH 1/2] scripts/customize: Remove unused imports
+
+  Should lead to the script actually running.
+---
+ scripts/customize.py | 11 +----------
+ 1 file changed, 1 insertion(+), 10 deletions(-)
+
+diff --git a/scripts/customize.py b/scripts/customize.py
+index 7eb3038..d0e79f5 100644
+--- a/scripts/customize.py
++++ b/scripts/customize.py
+@@ -24,31 +24,22 @@
+ 
+ import os
+ import sys
+-import re
+ import json
+ import pickle
+ import argparse
+-import logging as log
+ 
+-import numpy as np
+-import math
+ import pandas as pd
+ 
+-from datetime import date
+ from argparse import RawTextHelpFormatter
+ from textwrap import wrap
+-from collections import Counter, defaultdict
+-from itertools import combinations
++from collections import defaultdict
+ 
+-from Bio.Alphabet import generic_dna
+ from Bio.Seq import Seq
+ from Bio.SeqRecord import SeqRecord
+-from Bio.Align import MultipleSeqAlignment
+ from Bio.Seq import Seq
+ from Bio.SeqRecord import SeqRecord
+ from Bio import SeqIO
+ 
+-from reference import check_ref
+ from arcas_utilities import *
+ 
+ #-------------------------------------------------------------------------------
+-- 
+2.49.0
+

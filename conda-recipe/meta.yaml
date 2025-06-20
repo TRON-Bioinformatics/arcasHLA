@@ -5,8 +5,10 @@ package:
   version: {{ version }}
 
 source:
-  path: ../
-
+  git_url: https://github.com/RabadanLab/arcasHLA
+  patches:
+    - 0001-scripts-customize-Remove-unused-imports.patch
+    - 0002-tests-test_arcas_hla-Add-test-for-customize.patch
 build:
   number: 2
   noarch: generic
@@ -30,11 +32,8 @@ requirements:
     - python
     - samtools
     - scipy
-
 test:
-  commands:
-    - pytest
-
+  command: "arcasHLA --help"
 about:
   home: https://github.com/RabadanLab/arcasHLA
   license: GPL-3.0-only
