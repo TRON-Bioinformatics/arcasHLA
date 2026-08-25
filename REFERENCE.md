@@ -64,5 +64,4 @@ output directory, validate it, then switch `ARCASHLA_REF_DIR`. Builds never
 checkout, modify, or otherwise write to the IMGT/HLA source.
 
 The legacy `reference --update`, `--version`, `--commit`, and `--rebuild`
-options still operate on repository-local data for compatibility, but emit a
-deprecation warning.
+options have been removed. Use `arcasHLA reference build --help`.

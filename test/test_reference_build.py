@@ -1,6 +1,5 @@
 import hashlib
 import json
-import warnings
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -156,32 +155,10 @@ def test_force_rebuild_is_deterministic(tmp_path, fake_kallisto):
     assert first == second
 
 
-@pytest.mark.parametrize(
-    ("arguments", "checkout"),
-    [
-        (["--update"], "origin"),
-        (["--rebuild"], None),
-        (["--version", "3.24.0"], "c5acf7a4342869351b2382b1cc1d1b5763e7e04e"),
-        (["--commit", "abc123"], "abc123"),
-    ],
-)
-def test_legacy_modes_warn_and_still_run(monkeypatch, arguments, checkout):
-    checked_out = []
-    built = []
-    monkeypatch.setattr(
-        reference,
-        "checkout_version",
-        lambda value, verbose=True: checked_out.append(value),
-    )
-    monkeypatch.setattr(reference, "_legacy_build", lambda: built.append(True))
-
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        reference.main(arguments)
-
-    assert checked_out == ([] if checkout is None else [checkout])
-    assert built == [True]
-    assert any(item.category is DeprecationWarning for item in caught)
+@pytest.mark.parametrize("option", ["--update", "--version", "--commit", "--rebuild"])
+def test_removed_legacy_modes_fail_cleanly(option):
+    with pytest.raises(SystemExit, match="legacy reference options were removed"):
+        reference.main([option, "3.24.0"] if option == "--version" else [option])
 
 
 @pytest.mark.parametrize("missing", ["directory", "hla.dat"])

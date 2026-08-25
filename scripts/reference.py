@@ -11,12 +11,10 @@ import shutil
 import subprocess
 import sys
 import tarfile
-import warnings
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from textwrap import wrap
 
 import numpy as np
 from Bio import SeqIO
@@ -24,16 +22,13 @@ from Bio.Seq import Seq
 from Bio.SeqRecord import SeqRecord
 from scipy import stats
 
-from arcas_utilities import check_path, get_gene, hline, process_allele
+from arcas_utilities import get_gene, process_allele
 from ref_paths import CORE_REFERENCE_FILES, REFERENCE_SCHEMA
 
 __version__ = "0.4.0"
 __date__ = "2022-01-27"
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-LEGACY_IMGT_DIR = ROOT_DIR / "dat" / "IMGTHLA"
-LEGACY_REF_DIR = ROOT_DIR / "dat"
-IMGTHLA_GIT = "https://github.com/ANHIG/IMGTHLA.git"
 REQUIRED_IMGT_FILES = ("hla.dat", "wmda/hla_nom_g.txt", "wmda/hla_nom_p.txt")
 CUSTOM_FASTAS = (
     "GRCh38.all.noHLA.fasta",
@@ -80,9 +75,6 @@ def paths_for(imgt_dir, out_dir):
         parameters_json=out_dir / "info" / "parameters.json",
         manifest_json=out_dir / "manifest.json",
     )
-
-
-LEGACY_PATHS = paths_for(LEGACY_IMGT_DIR, LEGACY_REF_DIR)
 
 
 def get_mode(lengths):
@@ -167,7 +159,7 @@ def detect_imgt_version(imgt_dir, version_override=None):
     return version, commit
 
 
-def process_hla_dat(hla_dat_path=LEGACY_PATHS.hla_dat):
+def process_hla_dat(hla_dat_path):
     """Parse hla.dat into sequences, exons, and complete/partial allele sets."""
     sequences = {}
     utrs = defaultdict(dict)
@@ -376,7 +368,7 @@ def get_exon_combinations():
     return exon_combinations
 
 
-def build_fasta(paths=LEGACY_PATHS, version_token=None, jobs=1, keep_going=False):
+def build_fasta(paths, version_token=None, jobs=1, keep_going=False):
     """Construct complete and partial HLA references."""
     version_token = version_token or hla_dat_version(paths.imgt_dir)
     log.info("[reference] IMGT/HLA database version:\n\n%s", version_token)
@@ -531,7 +523,7 @@ def build_fasta(paths=LEGACY_PATHS, version_token=None, jobs=1, keep_going=False
     return cdna, cdna_single, build_allele_groups(paths.hla_nom_g, cdna), errors
 
 
-def build_convert(paths=LEGACY_PATHS):
+def build_convert(paths):
     """Create nomenclature conversion tables."""
     log.info("[reference] Building nomenclature conversion tables.")
     p_group = process_hla_nom(paths.hla_nom_p)
@@ -738,48 +730,6 @@ class ReferenceBuilder:
         return manifest
 
 
-def fetch_hla_dat():
-    """Clone IMGTHLA for the deprecated in-repository workflow."""
-    if LEGACY_IMGT_DIR.is_dir():
-        shutil.rmtree(LEGACY_IMGT_DIR)
-    subprocess.run(["git", "clone", IMGTHLA_GIT, str(LEGACY_IMGT_DIR)], check=True)
-
-
-def checkout_version(commithash, verbose=True):
-    """Checkout an IMGTHLA commit for the deprecated workflow."""
-    if not LEGACY_PATHS.hla_dat.is_file():
-        fetch_hla_dat()
-    if verbose:
-        log.info("[reference] Checking out IMGT/HLA:\n\n\t%s", commithash)
-    subprocess.run(
-        ["git", "-C", str(LEGACY_IMGT_DIR), "checkout", "-f", commithash],
-        check=True,
-    )
-
-
-def hla_dat_version(imgt_dir=LEGACY_IMGT_DIR, print_version=False):
-    """Return the git commit of an IMGTHLA checkout."""
-    commit = _read_git_commit(imgt_dir)
-    if not commit:
-        sys.exit(f"[reference] Error: unable to read git version from {imgt_dir}.")
-    if print_version:
-        log.info(commit)
-    return commit
-
-
-def _legacy_build():
-    check_path(str(LEGACY_REF_DIR / "ref"))
-    build_convert(LEGACY_PATHS)
-    build_fasta(LEGACY_PATHS, version_token=hla_dat_version())
-
-
-def check_ref():
-    """Deprecated mutating reference check retained for reference CLI only."""
-    if not LEGACY_PATHS.hla_dat.is_file():
-        fetch_hla_dat()
-        _legacy_build()
-
-
 def _configure_logging(verbose):
     if verbose:
         log.basicConfig(level=log.DEBUG, format="%(message)s")
@@ -810,76 +760,33 @@ def _build_parser():
     return parser
 
 
-def _legacy_parser():
-    versions = _load_versions()
-    parser = argparse.ArgumentParser(prog="arcasHLA reference")
-    parser.add_argument("--update", action="count", help="update to latest IMGT/HLA")
-    parser.add_argument("--rebuild", action="count", help="rebuild HLA database")
-    parser.add_argument(
-        "--version",
-        help="checkout IMGT/HLA version\n"
-        + "\n".join(wrap("options: " + ", ".join(sorted(versions)), 60)),
-    )
-    parser.add_argument("--commit", help="checkout IMGT/HLA commit")
-    parser.add_argument("-v", "--verbose", action="count", default=0)
-    return parser, versions
-
-
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
-    if argv and argv[0] == "build":
-        args = _build_parser().parse_args(argv[1:])
-        if args.jobs < 1:
-            sys.exit("[reference] Error: --jobs must be at least 1.")
-        _configure_logging(args.verbose)
-        try:
-            ReferenceBuilder(
-                args.imgt,
-                args.outdir,
-                version=args.version,
-                force=args.force,
-                jobs=args.jobs,
-                keep_going=args.keep_going,
-                skip_customize=args.skip_customize,
-            ).build()
-        except (OSError, RuntimeError, subprocess.SubprocessError) as error:
-            sys.exit(f"[reference] Error: {error}")
+    if not argv or argv[0] != "build":
+        if any(option in argv for option in ("--update", "--version", "--commit", "--rebuild")):
+            sys.exit(
+                "[reference] Error: legacy reference options were removed; "
+                "use `arcasHLA reference build --help`."
+            )
+        _build_parser().print_help()
         return
 
-    parser, versions = _legacy_parser()
-    args = parser.parse_args(argv)
+    args = _build_parser().parse_args(argv[1:])
+    if args.jobs < 1:
+        sys.exit("[reference] Error: --jobs must be at least 1.")
     _configure_logging(args.verbose)
-    warnings.simplefilter("default", DeprecationWarning)
-    warnings.warn(
-        "reference --update/--version/--commit/--rebuild are deprecated; "
-        "use `arcasHLA reference build --help`.",
-        DeprecationWarning,
-        stacklevel=2,
-    )
-
-    log.info("")
-    hline()
     try:
-        if args.update:
-            checkout_version("origin")
-            _legacy_build()
-        elif args.rebuild:
-            _legacy_build()
-        elif args.version:
-            if args.version not in versions:
-                sys.exit("[reference] Error: invalid version.")
-            checkout_version(versions[args.version])
-            _legacy_build()
-        elif args.commit:
-            checkout_version(args.commit)
-            _legacy_build()
-        else:
-            check_ref()
-            hla_dat_version(print_version=True)
+        ReferenceBuilder(
+            args.imgt,
+            args.outdir,
+            version=args.version,
+            force=args.force,
+            jobs=args.jobs,
+            keep_going=args.keep_going,
+            skip_customize=args.skip_customize,
+        ).build()
     except (OSError, RuntimeError, subprocess.SubprocessError) as error:
         sys.exit(f"[reference] Error: {error}")
-    hline()
-    log.info("")
 
 
 if __name__ == "__main__":
