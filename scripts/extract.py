@@ -207,6 +207,15 @@ if __name__ == "__main__":
     )
 
     parser.add_argument(
+        "--ref",
+        "--reference",
+        dest="reference",
+        help="built arcasHLA reference directory\n\n",
+        default=None,
+        metavar="",
+    )
+
+    parser.add_argument(
         "--single",
         action="count",
         help="single-end reads\n  default: False\n\n",
@@ -247,13 +256,13 @@ if __name__ == "__main__":
     parser.add_argument("-v", "--verbose", action="count", default=False)
 
     args = parser.parse_args()
+    configure_ref_dir(args.reference)
+    reference_dir = assert_ref_dir_valid()
 
     outdir = check_path(args.outdir)
     temp = create_temp(args.temp)
 
     sample = os.path.basename(args.bam).split(".")[0]
-
-    datDir = os.path.dirname(os.path.realpath(__file__)) + "/../dat/"
 
     # Set up log file
     if args.log:
@@ -284,7 +293,7 @@ if __name__ == "__main__":
     # Load names of regions outside chr6 with HLA loci
     # with open(datDir + '/info/decoys_alts.p', 'rb') as file:
     #    alts = pickle.load(file)
-    with open(datDir + "info/decoys_alts.json", "r") as file:
+    with open(ref_path("info/decoys_alts.json", reference_dir), "r") as file:
         alts = json.load(file)
 
     if args.allreads:

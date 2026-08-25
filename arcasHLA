@@ -48,39 +48,39 @@ fi
 #   Tools
 #-----------------------------------------------------------------------------
 
-ARCASHLA_ROOT_DIR=$(realpath $(dirname $0))
+ARCASHLA_ROOT_DIR=$(realpath "$(dirname "$0")")
 
 if [ "$1" == "extract" ]; then
 
-    python3 ${ARCASHLA_ROOT_DIR}/scripts/extract.py ${@:2}
+    python3 "${ARCASHLA_ROOT_DIR}/scripts/extract.py" "${@:2}"
 
 elif [ "$1" == "genotype" ]; then
 
-    python3 ${ARCASHLA_ROOT_DIR}/scripts/genotype.py ${@:2}
+    python3 "${ARCASHLA_ROOT_DIR}/scripts/genotype.py" "${@:2}"
 
 elif [ "$1" == "merge" ]; then
 
-    python3 ${ARCASHLA_ROOT_DIR}/scripts/merge.py ${@:2}
+    python3 "${ARCASHLA_ROOT_DIR}/scripts/merge.py" "${@:2}"
 
 elif [ "$1" == "reference" ]; then
 
-    python3 ${ARCASHLA_ROOT_DIR}/scripts/reference.py ${@:2}
+    python3 "${ARCASHLA_ROOT_DIR}/scripts/reference.py" "${@:2}"
 
 elif [ "$1" == "partial" ]; then
 
-    python3 ${ARCASHLA_ROOT_DIR}/scripts/partial.py ${@:2}
+    python3 "${ARCASHLA_ROOT_DIR}/scripts/partial.py" "${@:2}"
     
 elif [ "$1" == "customize" ]; then
 
-    python3 ${ARCASHLA_ROOT_DIR}/scripts/customize.py ${@:2}
+    python3 "${ARCASHLA_ROOT_DIR}/scripts/customize.py" "${@:2}"
 
 elif [ "$1" == "quant" ]; then
 
-    python3 ${ARCASHLA_ROOT_DIR}/scripts/quant.py ${@:2}
+    python3 "${ARCASHLA_ROOT_DIR}/scripts/quant.py" "${@:2}"
 
 elif [ "$1" == "convert" ]; then
 
-    python3 ${ARCASHLA_ROOT_DIR}/scripts/convert.py ${@:2}
+    python3 "${ARCASHLA_ROOT_DIR}/scripts/convert.py" "${@:2}"
     
 #-----------------------------------------------------------------------------
 #   Usage
@@ -98,9 +98,10 @@ else
     echo
     echo "    merge          processes results into a tab-separated table"
     echo "    convert        converts HLA nomenclature/resolution"
-    echo "    reference      check or update HLA reference"
+    echo "    reference      build or manage an HLA reference"
     echo 
     echo "Note: run any command with --help to view required fields, options"
+    echo "Set ARCASHLA_REF_DIR or pass --ref to select a built reference."
     echo
 fi
 #-------------------------------------------------------------------------------

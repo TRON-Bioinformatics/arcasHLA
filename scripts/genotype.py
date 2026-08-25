@@ -40,7 +40,6 @@ from textwrap import wrap
 from collections import Counter, defaultdict
 from itertools import combinations
 
-from reference import check_ref
 from arcas_utilities import *
 from align import *
 
@@ -48,17 +47,6 @@ from align import *
 
 __version__ = "0.4.0"
 __date__ = "2022-01-27"
-
-# -------------------------------------------------------------------------------
-#   Paths and filenames
-# -------------------------------------------------------------------------------
-
-rootDir = os.path.dirname(os.path.realpath(__file__)) + "/../"
-
-hla_json = rootDir + "dat/ref/hla.p.json"
-hla_idx = rootDir + "dat/ref/hla.idx"
-hla_freq = rootDir + "dat/info/hla_freq.tsv"
-parameters_json = rootDir + "dat/info/parameters.json"
 
 # -----------------------------------------------------------------------------
 # Genotype
@@ -570,6 +558,19 @@ def arg_check_threshold(parser, arg):
 
 if __name__ == "__main__":
 
+    ref_parser = argparse.ArgumentParser(add_help=False)
+    ref_parser.add_argument("--ref", "--reference", dest="reference")
+    ref_args, _ = ref_parser.parse_known_args()
+    if "-h" in sys.argv or "--help" in sys.argv:
+        parameters_json = os.path.join(
+            os.path.dirname(os.path.realpath(__file__)),
+            "../dat/info/parameters.json",
+        )
+    else:
+        configure_ref_dir(ref_args.reference)
+        reference_dir = get_ref_dir()
+        parameters_json = ref_path("info/parameters.json", reference_dir)
+
     with open(parameters_json, "r") as file:
         genes, populations, _ = json.load(file)
         genes = set(genes)
@@ -603,6 +604,15 @@ if __name__ == "__main__":
         "--log",
         type=str,
         help="log file for run summary\n" + "default: sample.genotype.log\n\n",
+        default=None,
+        metavar="",
+    )
+
+    parser.add_argument(
+        "--ref",
+        "--reference",
+        dest="reference",
+        help="built arcasHLA reference directory\n\n",
         default=None,
         metavar="",
     )
@@ -737,6 +747,11 @@ if __name__ == "__main__":
     )
 
     args = parser.parse_args()
+    configure_ref_dir(args.reference)
+    reference_dir = assert_ref_dir_valid()
+    hla_json = ref_path("ref/hla.p.json", reference_dir)
+    hla_idx = ref_path("ref/hla.idx", reference_dir)
+    hla_freq = ref_path("info/hla_freq.tsv", reference_dir)
 
     if len(args.file) == 0:
         sys.exit("[genotype] Error: FASTQ or alignment.p file required.")
@@ -769,10 +784,6 @@ if __name__ == "__main__":
     # Load HLA frequencies
     prior = pd.read_csv(hla_freq, delimiter="\t")
     prior = prior.set_index("allele").to_dict("index")
-
-    # Checks if HLA reference exists
-    check_path(rootDir + "dat/ref")
-    check_ref()
 
     # Loads reference information
     # with open(hla_p, 'rb') as file:

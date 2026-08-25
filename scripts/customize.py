@@ -53,76 +53,97 @@ __date__ = "2022-01-27"
 # -------------------------------------------------------------------------------
 
 rootDir = os.path.dirname(os.path.realpath(__file__)) + "/../"
-allele_groups_json = rootDir + "dat/ref/allele_groups.json"
-cDNA_json = rootDir + "dat/ref/cDNA.json"
-cDNA_single_json = rootDir + "dat/ref/cDNA.single.json"
-HLA_json = rootDir + "dat/ref/hla_transcripts.json"
-parameters_json = rootDir + "dat/info/parameters.json"
 
-zipped_ref_files = {
-    "GRCh38_chr6": rootDir + "dat/ref/GRCh38.chr6.noHLA.fasta",
-    "GRCh38": rootDir + "dat/ref/GRCh38.all.noHLA.fasta",
-    "dummy_HLA_fa": rootDir + "dat/ref/GRCh38.chr6.HLA.fasta",
+reference_files = {
+    "GRCh38_chr6": "ref/GRCh38.chr6.noHLA.fasta",
+    "GRCh38": "ref/GRCh38.all.noHLA.fasta",
+    "dummy_HLA_fa": "ref/GRCh38.chr6.HLA.fasta",
 }
 
 
 class ZippedRefFile:
-    _ref_file_archive = rootDir + "dat/ref/customization_reference_fastas.tar.gz"
-
     @classmethod
-    def _get_ref_file_from_archive(cls, ref_file: str) -> None:
+    def _get_ref_file_from_archive(cls, ref_file: str, reference_dir: str) -> None:
         """
         Unzip the archive with all the reference fasta files.
         """
-        with tf.open(cls._ref_file_archive, "r:*") as archive_file:
+        archive_path = ref_path(
+            "ref/customization_reference_fastas.tar.gz", reference_dir
+        )
+        if not os.path.isfile(archive_path):
+            raise FileNotFoundError(
+                f"Missing customization reference FASTA: {ref_file}. "
+                "Rebuild the reference without --skip-customize."
+            )
+        legacy_dir = os.path.realpath(os.path.join(rootDir, "dat"))
+        if os.path.realpath(reference_dir) != legacy_dir:
+            raise FileNotFoundError(
+                f"Missing customization reference FASTA: {ref_file}. "
+                "External references are read-only; rebuild without "
+                "--skip-customize."
+            )
+        with tf.open(archive_path, "r:*") as archive_file:
             if not ref_file in archive_file.getnames():
                 raise ValueError(
                     f"File {ref_file} is not part of the archive at "
-                    f"{cls._ref_file_archive}."
+                    f"{archive_path}."
                 )
 
             archive_file.extractall(
                 members=[archive_file.getmember(ref_file)],
-                path=os.path.dirname(cls._ref_file_archive),
+                path=os.path.dirname(archive_path),
             )
 
     @classmethod
-    def get_reference_path(cls, ref_name: str) -> str:
+    def get_reference_path(cls, ref_name: str, reference_dir: str) -> str:
         """
         Get the path to one of the reference fasta files, ensuring the file is
         present by unzipping the archive if it is not.
         """
-        ref_path = zipped_ref_files[ref_name]
+        path = ref_path(reference_files[ref_name], reference_dir)
 
-        if not os.path.exists(ref_path):
-            cls._get_ref_file_from_archive(os.path.basename(ref_path))
+        if not os.path.exists(path):
+            cls._get_ref_file_from_archive(os.path.basename(path), reference_dir)
 
-        return ref_path
+        return path
 
 
 # -------------------------------------------------------------------------------
 
 
 def build_custom_reference(
-    subject, genotype, grouping, transcriptome_type, temp, outdir
+    subject,
+    genotype,
+    grouping,
+    transcriptome_type,
+    temp,
+    outdir,
+    reference_dir,
 ):
 
     dummy_HLA_dict = SeqIO.to_dict(
-        SeqIO.parse(ZippedRefFile.get_reference_path("dummy_HLA_fa"), "fasta")
+        SeqIO.parse(
+            ZippedRefFile.get_reference_path("dummy_HLA_fa", reference_dir), "fasta"
+        )
     )
 
     if transcriptome_type == "none":
         transcriptome = []
     elif transcriptome_type == "chr6":
         transcriptome = list(
-            SeqIO.parse(ZippedRefFile.get_reference_path("GRCh38_chr6"), "fasta")
+            SeqIO.parse(
+                ZippedRefFile.get_reference_path("GRCh38_chr6", reference_dir),
+                "fasta",
+            )
         )
     else:
         transcriptome = list(
-            SeqIO.parse(ZippedRefFile.get_reference_path("GRCh38"), "fasta")
+            SeqIO.parse(
+                ZippedRefFile.get_reference_path("GRCh38", reference_dir), "fasta"
+            )
         )
 
-    with open(HLA_json, "r") as file:
+    with open(ref_path("ref/hla_transcripts.json", reference_dir), "r") as file:
         HLA_transcripts = json.load(file)
 
     genes = {allele_id[:-1] for allele_id in genotype.keys()}
@@ -130,19 +151,19 @@ def build_custom_reference(
         for transcript in HLA_transcripts[gene]:
             transcriptome.append(dummy_HLA_dict[transcript])
 
-    with open(allele_groups_json, "r") as file:
+    with open(ref_path("ref/allele_groups.json", reference_dir), "r") as file:
         groups_temp = json.load(file)
         groups = defaultdict(list)
         for k, v in groups_temp.items():
             groups[k] = set(v)
 
-    with open(cDNA_json, "r") as file:
+    with open(ref_path("ref/cDNA.json", reference_dir), "r") as file:
         cDNA_temp = json.load(file)
         cDNA = defaultdict(list)
         for k, v in cDNA_temp.items():
             cDNA[k] = set(v)
 
-    with open(cDNA_single_json, "r") as file:
+    with open(ref_path("ref/cDNA.single.json", reference_dir), "r") as file:
         cDNA_single = json.load(file)
 
     indv_fasta = "".join([temp, subject, ".fasta"])
@@ -229,6 +250,16 @@ def process_str_genotype(input_genotype, genes):
 
 
 def main(args: list[str]) -> None:
+    ref_parser = argparse.ArgumentParser(add_help=False)
+    ref_parser.add_argument("--ref", "--reference", dest="reference")
+    ref_args, _ = ref_parser.parse_known_args(args)
+    if "-h" in args or "--help" in args:
+        parameters_json = os.path.join(rootDir, "dat/info/parameters.json")
+    else:
+        configure_ref_dir(ref_args.reference)
+        reference_dir = get_ref_dir()
+        parameters_json = ref_path("info/parameters.json", reference_dir)
+
     with open(parameters_json, "r") as file:
         genes, populations, _ = json.load(file)
         genes = set(genes)
@@ -255,6 +286,15 @@ def main(args: list[str]) -> None:
         help="comma-separated list of HLA alleles (e.g. A*01:01,A*11:01,...)\narcasHLA output genotype.json or genotypes.json \nor tsv with format specified in README.md",
         metavar="",
         type=str,
+    )
+
+    parser.add_argument(
+        "--ref",
+        "--reference",
+        dest="reference",
+        help="built arcasHLA reference directory\n\n",
+        default=None,
+        metavar="",
     )
 
     parser.add_argument(
@@ -319,6 +359,8 @@ def main(args: list[str]) -> None:
     parser.add_argument("-v", "--verbose", action="count", default=False)
 
     args = parser.parse_args(args)
+    configure_ref_dir(args.reference)
+    reference_dir = assert_ref_dir_valid()
 
     if args.resolution != 2:
         sys.exit("[customize] only 2-field resolution supported at this time.")
@@ -346,7 +388,13 @@ def main(args: list[str]) -> None:
         genotype = process_json_genotype(input_genotype, genes)
 
         build_custom_reference(
-            subject, genotype, args.grouping, args.transcriptome, temp, outdir
+            subject,
+            genotype,
+            args.grouping,
+            args.transcriptome,
+            temp,
+            outdir,
+            reference_dir,
         )
 
     elif args.genotype.endswith(".genotypes.json") or args.genotype.endswith(".tsv"):
@@ -413,6 +461,8 @@ def main(args: list[str]) -> None:
             outdir + "/{//}",
             "--temp",
             temp + "/{//}",
+            "--ref",
+            reference_dir,
         ]
 
         if args.verbose:
@@ -428,7 +478,13 @@ def main(args: list[str]) -> None:
         genotype = process_str_genotype(args.genotype, genes)
 
         build_custom_reference(
-            args.subject, genotype, args.grouping, args.transcriptome, temp, outdir
+            args.subject,
+            genotype,
+            args.grouping,
+            args.transcriptome,
+            temp,
+            outdir,
+            reference_dir,
         )
 
 

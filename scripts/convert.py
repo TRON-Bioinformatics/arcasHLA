@@ -30,22 +30,19 @@ import pandas as pd
 import pickle
 
 from argparse import RawTextHelpFormatter
-from os.path import isfile, isdir, dirname, realpath
+from os.path import isfile, isdir
 
-from arcas_utilities import check_path, process_allele
+from arcas_utilities import (
+    assert_ref_dir_valid,
+    configure_ref_dir,
+    process_allele,
+    ref_path,
+)
 
 # -------------------------------------------------------------------------------
 
 __version__ = "0.4.0"
 __date__ = "2022-01-27"
-
-# -------------------------------------------------------------------------------
-#   Paths and fileames
-# -------------------------------------------------------------------------------
-
-rootDir = dirname(realpath(__file__)) + "/../"
-
-hla_convert_json = rootDir + "dat/ref/hla.convert.json"
 
 # -------------------------------------------------------------------------------
 
@@ -144,6 +141,15 @@ if __name__ == "__main__":
     )
 
     parser.add_argument(
+        "--ref",
+        "--reference",
+        dest="reference",
+        help="built arcasHLA reference directory\n\n",
+        default=None,
+        metavar="",
+    )
+
+    parser.add_argument(
         "-o",
         "--outfile",
         type=str,
@@ -164,6 +170,9 @@ if __name__ == "__main__":
     parser.add_argument("-v", "--verbose", action="count", default=False)
 
     args = parser.parse_args()
+    configure_ref_dir(args.reference)
+    reference_dir = assert_ref_dir_valid()
+    hla_convert_json = ref_path("ref/hla.convert.json", reference_dir)
 
     # p_group, g_group = pickle.load(open(hla_convert,'rb'))
     # to do, test this

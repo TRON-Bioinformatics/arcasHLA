@@ -28,6 +28,16 @@ import logging as log
 import uuid
 from subprocess import PIPE, STDOUT, run
 
+from ref_paths import (
+    assert_ref_dir_valid,
+    configure_ref_dir,
+    get_ref_dir,
+    imgt_path,
+    is_valid_ref_dir,
+    load_manifest,
+    ref_path,
+)
+
 # -------------------------------------------------------------------------------
 
 __version__ = "0.4.0"

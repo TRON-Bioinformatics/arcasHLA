@@ -18,17 +18,58 @@ def repo_root() -> str:
     return str(Path(__file__).parent.parent)
 
 
-@pytest.fixture(scope="session", autouse=True)
-def set_reference_version(repo_root):
+@pytest.fixture(scope="session")
+def set_reference_version(repo_root, tmp_path_factory):
     """
-    Fetch IMGT/HLA database version 3.24.0 before test suite
+    Build and select an external IMGT/HLA 3.24.0 reference.
     """
-    reference_cmd = f"{repo_root}/arcasHLA reference --version 3.24.0"
-    subprocess.run(reference_cmd.split(), check=True)
+    imgt_dir = os.environ.get("ARCASHLA_TEST_IMGT_DIR")
+    if not imgt_dir:
+        local_imgt = Path(repo_root) / "dat" / "IMGTHLA"
+        if (local_imgt / "hla.dat").is_file():
+            imgt_dir = str(local_imgt)
+        else:
+            imgt_dir = str(tmp_path_factory.mktemp("imgt-hla-3.24.0"))
+            subprocess.run(
+                [
+                    "git",
+                    "clone",
+                    "--depth",
+                    "1",
+                    "--branch",
+                    "3.24.0",
+                    "https://github.com/ANHIG/IMGTHLA.git",
+                    imgt_dir,
+                ],
+                check=True,
+            )
+
+    reference_dir = str(tmp_path_factory.mktemp("arcashla-reference"))
+    subprocess.run(
+        [
+            f"{repo_root}/arcasHLA",
+            "reference",
+            "build",
+            "--imgt",
+            imgt_dir,
+            "--outdir",
+            reference_dir,
+            "--version",
+            "3.24.0",
+        ],
+        check=True,
+    )
+    previous = os.environ.get("ARCASHLA_REF_DIR")
+    os.environ["ARCASHLA_REF_DIR"] = reference_dir
+    yield reference_dir
+    if previous is None:
+        os.environ.pop("ARCASHLA_REF_DIR", None)
+    else:
+        os.environ["ARCASHLA_REF_DIR"] = previous
 
 
 @pytest.fixture(scope="session")
-def extract_reads(repo_root, tmp_path_factory):
+def extract_reads(repo_root, tmp_path_factory, set_reference_version):
     """
     Extract reads before typing tests
     """

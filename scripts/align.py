@@ -40,19 +40,13 @@ from textwrap import wrap
 from collections import Counter, defaultdict
 from itertools import combinations
 
-from reference import check_ref, get_exon_combinations
+from reference import get_exon_combinations
 from arcas_utilities import *
 
 # -------------------------------------------------------------------------------
 
 __version__ = "0.4.0"
 __date__ = "2022-01-27"
-
-# -------------------------------------------------------------------------------
-#   Paths and filenames
-# -------------------------------------------------------------------------------
-
-rootDir = os.path.dirname(os.path.realpath(__file__)) + "/../"
 
 # -----------------------------------------------------------------------------
 # Process and align FASTQ input

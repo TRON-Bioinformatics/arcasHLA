@@ -38,7 +38,6 @@ from collections import Counter, defaultdict
 from textwrap import wrap
 from datetime import date
 
-from reference import check_ref
 from arcas_utilities import *
 from align import *
 from genotype import expectation_maximization
@@ -47,16 +46,6 @@ from genotype import expectation_maximization
 
 __version__ = "0.4.0"
 __date__ = "2021-01-27"
-
-# -------------------------------------------------------------------------------
-#   Paths and filenames
-# -------------------------------------------------------------------------------
-
-rootDir = os.path.dirname(os.path.realpath(__file__)) + "/../"
-
-partial_json = rootDir + "dat/ref/hla_partial.p.json"
-partial_idx = rootDir + "dat/ref/hla_partial.idx"
-hla_freq = rootDir + "dat/info/hla_freq.tsv"
 
 # -------------------------------------------------------------------------------
 # Process transcript assembly output
@@ -355,7 +344,20 @@ def arg_check_threshold(parser, arg):
 
 if __name__ == "__main__":
 
-    with open(rootDir + "dat/info/parameters.json", "r") as file:
+    ref_parser = argparse.ArgumentParser(add_help=False)
+    ref_parser.add_argument("--ref", "--reference", dest="reference")
+    ref_args, _ = ref_parser.parse_known_args()
+    if "-h" in sys.argv or "--help" in sys.argv:
+        parameters_json = os.path.join(
+            os.path.dirname(os.path.realpath(__file__)),
+            "../dat/info/parameters.json",
+        )
+    else:
+        configure_ref_dir(ref_args.reference)
+        reference_dir = get_ref_dir()
+        parameters_json = ref_path("info/parameters.json", reference_dir)
+
+    with open(parameters_json, "r") as file:
         genes, populations, databases = json.load(file)
         genes = set(genes)
         populations = set(populations)
@@ -394,6 +396,15 @@ if __name__ == "__main__":
         "--log",
         type=str,
         help="log file for run summary\n" + "default: sample.genotype.log\n\n",
+        default=None,
+        metavar="",
+    )
+
+    parser.add_argument(
+        "--ref",
+        "--reference",
+        dest="reference",
+        help="built arcasHLA reference directory\n\n",
         default=None,
         metavar="",
     )
@@ -509,6 +520,11 @@ if __name__ == "__main__":
     )
 
     args = parser.parse_args()
+    configure_ref_dir(args.reference)
+    reference_dir = assert_ref_dir_valid()
+    partial_json = ref_path("ref/hla_partial.p.json", reference_dir)
+    partial_idx = ref_path("ref/hla_partial.idx", reference_dir)
+    hla_freq = ref_path("info/hla_freq.tsv", reference_dir)
 
     if len(args.file) == 0:
         sys.exit("[genotype] Error: FASTQ or partial_alignment.p file required")
@@ -540,9 +556,6 @@ if __name__ == "__main__":
 
     prior = pd.read_csv(hla_freq, delimiter="\t")
     prior = prior.set_index("allele").to_dict("index")
-
-    # Checks if HLA reference exists
-    check_ref()
 
     # Loads reference information
     # with open(partial_p, 'rb') as file:

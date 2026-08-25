@@ -41,19 +41,12 @@ from textwrap import wrap
 from collections import Counter, defaultdict
 from itertools import combinations
 
-from reference import check_ref
 from arcas_utilities import *
 
 # -------------------------------------------------------------------------------
 
 __version__ = "0.4.0"
 __date__ = "2022-01-27"
-
-# -------------------------------------------------------------------------------
-rootDir = os.path.dirname(os.path.realpath(__file__)) + "/../"
-
-parameters_json = rootDir + "dat/info/parameters.json"
-
 
 # -------------------------------------------------------------------------------
 def arg_check_files(parser, arg):
@@ -72,6 +65,19 @@ def arg_check_files(parser, arg):
 
 
 if __name__ == "__main__":
+
+    ref_parser = argparse.ArgumentParser(add_help=False)
+    ref_parser.add_argument("--reference", dest="reference")
+    ref_args, _ = ref_parser.parse_known_args()
+    if "-h" in sys.argv or "--help" in sys.argv:
+        parameters_json = os.path.join(
+            os.path.dirname(os.path.realpath(__file__)),
+            "../dat/info/parameters.json",
+        )
+    else:
+        configure_ref_dir(ref_args.reference)
+        reference_dir = get_ref_dir()
+        parameters_json = ref_path("info/parameters.json", reference_dir)
 
     # with open(parameters, 'rb') as file:
     #    genes, populations, databases = pickle.load(file)
@@ -103,6 +109,13 @@ if __name__ == "__main__":
     )
 
     parser.add_argument("--sample", help="sample name", type=str, default=None)
+
+    parser.add_argument(
+        "--reference",
+        help="built arcasHLA reference directory\n\n",
+        default=None,
+        metavar="",
+    )
 
     parser.add_argument(
         "--ref",
@@ -179,6 +192,8 @@ if __name__ == "__main__":
     parser.add_argument("-v", "--verbose", action="count", default=False)
 
     args = parser.parse_args()
+    configure_ref_dir(args.reference)
+    assert_ref_dir_valid()
 
     paired = not args.single
 
